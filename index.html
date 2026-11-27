@@ -1,11 +1,137 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <title>NIET E-Summit Smart QR Scanner</title>
-</head>
-<body>
-  <h1>NIET E-Summit</h1>
-  <h2>Smart QR Attendance Scanner</h2>
-  <p>Scanner setup in progress.</p>
-</body>
-</html>
+
+const BACKEND_URL =
+  "https://script.google.com/macros/s/AKfycbz164z6FPijpJydZlVFnk2kHs1PKTy2bNCEuy5TLKinWncAVQIzOw9Biuxt7oa3ADwlaw/exec";
+
+const ALLOWED_ORIGIN =
+  "https://kanhaiyaecell-hub.github.io";
+  
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin"
+    };
+
+    // CHECK WEBSITE ORIGIN
+    if (origin !== ALLOWED_ORIGIN) {
+      return new Response("Origin not allowed", {
+        status: 403
+      });
+    }
+
+    // HANDLE CORS PREFLIGHT
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders
+      });
+    }
+
+    // ONLY ALLOW POST
+    if (request.method !== "POST") {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          message: "POST required."
+        }),
+        {
+          status: 405,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json"
+          }
+        }
+      );
+    }
+
+    try {
+      // CHECK CLOUDFLARE SECRET
+      if (!env.API_SECRET) {
+        throw new Error(
+          "API_SECRET is not configured."
+        );
+      }
+
+      // READ REQUEST
+      const data = await request.json();
+
+      // ALLOWED ACTIONS
+      const allowedActions = [
+        "ping",
+        "login",
+        "lookup",
+        "checkin"
+      ];
+
+      if (!allowedActions.includes(data.action)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: "Invalid action."
+          }),
+          {
+            status: 400,
+            headers: {
+              ...corsHeaders,
+              "Content-Type": "application/json"
+            }
+          }
+        );
+      }
+
+      // FORWARD REQUEST TO GOOGLE APPS SCRIPT
+      const backendResponse = await fetch(
+        BACKEND_URL,
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type": "application/json"
+          },
+
+          body: JSON.stringify({
+            ...data,
+            apiSecret: env.API_SECRET
+          }),
+
+          redirect: "follow"
+        }
+      );
+
+      // READ BACKEND RESPONSE
+      const responseText =
+        await backendResponse.text();
+
+      // RETURN BACKEND RESPONSE
+      return new Response(responseText, {
+        status: backendResponse.ok ? 200 : 502,
+
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store"
+        }
+      });
+
+    } catch (error) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          message:
+            "Connection error: " + error.message
+        }),
+        {
+          status: 500,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json"
+          }
+        }
+      );
+    }
+  }
+};
