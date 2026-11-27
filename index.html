@@ -595,7 +595,8 @@
 
       const p = result.participant;
 
-      document.getElementById("participantDetails").innerHTML = "";
+      // Clear previous participant details safely.
+      document.getElementById("participantDetails").textContent = "";
 
       const fields = [
         ["Name", p.name],
@@ -762,8 +763,9 @@
     document.getElementById("participantSection")
       .classList.add("hidden");
 
+    // Clear previous participant details safely.
     document.getElementById("participantDetails")
-      .innerHTML = "";
+      .textContent = "";
 
     document.getElementById("participantMessage")
       .classList.add("hidden");
